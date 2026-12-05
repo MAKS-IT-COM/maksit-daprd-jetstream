@@ -1,0 +1,6 @@
+test-results/
+utils/tests/results/
+releases/
+.vs/
+.idea/
+*.user

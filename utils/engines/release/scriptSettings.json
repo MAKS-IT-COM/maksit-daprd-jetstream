@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema",
+  "title": "Release Package Script Settings",
+  "description": "maksit-daprd-jetstream: custom daprd with JetStream create-if-absent (cr.maks-it.com/library/daprd). FileReleaseVersion from repo-root VERSION; DockerImagePush and PodmanImagePush share settings.",
+  "repoUtilsSecretsShared": "RepoUtilsSecretsShared",
+  "repoUtilsSecrets": "RepoUtilsSecrets",
+  "plugins": [
+    {
+      "name": "ContainerEngineProbe",
+      "stageLabel": "build",
+      "enabled": true
+    },
+    {
+      "name": "FileReleaseVersion",
+      "stageLabel": "build",
+      "enabled": true,
+      "versionFilePath": "..\\..\\..\\VERSION"
+    },
+    {
+      "name": "ReleasePublishGuard",
+      "stageLabel": "release",
+      "enabled": true,
+      "branches": [
+        "main"
+      ],
+      "requireExactTagOnHead": true,
+      "tagVersionMustMatchReleaseVersion": true,
+      "whenRequirementsNotMet": "skip",
+      "requireCleanWorkingTree": false,
+      "ensureTagOnRemote": true,
+      "remoteName": "origin"
+    },
+    {
+      "name": "DockerImagePush",
+      "stageLabel": "release",
+      "enabled": true,
+      "registryUrl": "cr.maks-it.com",
+      "containerRegistrySecret": "ContainerRegistry",
+      "containerRegistryKey": "Harbor",
+      "contextPath": "..\\..\\..\\src",
+      "pushLatest": true,
+      "images": [
+        {
+          "service": "daprd",
+          "dockerfile": "Dockerfile"
+        }
+      ],
+      "repositoryPath": "library"
+    },
+    {
+      "name": "PodmanImagePush",
+      "stageLabel": "release",
+      "enabled": true,
+      "registryUrl": "cr.maks-it.com",
+      "containerRegistrySecret": "ContainerRegistry",
+      "containerRegistryKey": "Harbor",
+      "contextPath": "..\\..\\..\\src",
+      "pushLatest": true,
+      "images": [
+        {
+          "service": "daprd",
+          "dockerfile": "Dockerfile"
+        }
+      ],
+      "repositoryPath": "library"
+    }
+  ]
+}

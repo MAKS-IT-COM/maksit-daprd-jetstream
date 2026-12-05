@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema",
+  "title": "Run Tests Script Settings",
+  "description": "maksit-daprd-jetstream: no automated unit tests in-repo; use Test-StateRevision.ps1 against running sidecars.",
+  "plugins": []
+}
