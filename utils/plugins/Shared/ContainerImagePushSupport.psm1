@@ -88,31 +88,14 @@ function Get-ContainerImageRepositoryBase {
     return "$RegistryHost/$path/$Service"
 }
 
-function Get-ImagePushSettingString {
-    param(
-        $Object,
-        [Parameter(Mandatory = $true)]
-        [string]$Name
-    )
-
-    if ($null -eq $Object) {
-        return ''
-    }
-
-    if ($Object.PSObject.Properties.Name -contains $Name -and -not [string]::IsNullOrWhiteSpace([string]$Object.$Name)) {
-        return ([string]$Object.$Name).Trim()
-    }
-
-    return ''
-}
-
 function Resolve-ImagePushRegistryTarget {
     <#
     .SYNOPSIS
         Resolves registry host, insecure flag, and PascalCase catalog key for one ImagePush image.
     .DESCRIPTION
-        Per-image registryUrl / containerRegistryKey / insecure override the plugin-level defaults.
-        Host stays in scriptSettings; credentials come from ContainerRegistry map[key].
+        Per-image containerRegistry overrides the plugin-level containerRegistry. The key selects
+        containerRegistries.registries.<Key> (url + insecure) and is also the RepoUtilsSecrets pack
+        slot holding Base64(username:password).
     #>
     param(
         [Parameter(Mandatory = $true)]
@@ -124,37 +107,25 @@ function Resolve-ImagePushRegistryTarget {
         [string]$PluginDisplayName,
 
         [Parameter(Mandatory = $true)]
-        [string]$ServiceName
+        [string]$ServiceName,
+
+        [Parameter(Mandatory = $true)]
+        $SharedSettings
     )
 
-    $url = Get-ImagePushSettingString -Object $ImageEntry -Name 'registryUrl'
-    if ([string]::IsNullOrWhiteSpace($url)) {
-        $url = Get-ImagePushSettingString -Object $PluginSettings -Name 'registryUrl'
-    }
-    if ([string]::IsNullOrWhiteSpace($url)) {
-        throw "$PluginDisplayName image '$ServiceName' requires 'registryUrl' (on the image or the plugin)."
-    }
-
-    $key = Get-ImagePushSettingString -Object $ImageEntry -Name 'containerRegistryKey'
-    if ([string]::IsNullOrWhiteSpace($key)) {
-        $key = Get-ImagePushSettingString -Object $PluginSettings -Name 'containerRegistryKey'
+    $key = $null
+    if ($null -ne $ImageEntry) {
+        $key = Resolve-PluginCatalogKey -PluginSettings $ImageEntry -PropertyName 'containerRegistry' -PluginDisplayName "$PluginDisplayName image '$ServiceName'"
     }
     if ([string]::IsNullOrWhiteSpace($key)) {
-        throw "$PluginDisplayName image '$ServiceName' requires 'containerRegistryKey' (PascalCase, e.g. Harbor)."
+        $key = Resolve-PluginCatalogKey -PluginSettings $PluginSettings -PropertyName 'containerRegistry' -PluginDisplayName $PluginDisplayName
     }
-    if (-not (Test-ContainerRegistryCatalogKey -Key $key)) {
-        throw "$PluginDisplayName image '$ServiceName': containerRegistryKey '$key' must be PascalCase (e.g. Harbor, InCluster)."
-    }
-
-    $insecureSetting = $false
-    if ($null -ne $ImageEntry -and $ImageEntry.PSObject.Properties.Name -contains 'insecure' -and $null -ne $ImageEntry.insecure) {
-        $insecureSetting = [bool]$ImageEntry.insecure
-    }
-    elseif ($PluginSettings.PSObject.Properties.Name -contains 'insecure' -and $null -ne $PluginSettings.insecure) {
-        $insecureSetting = [bool]$PluginSettings.insecure
+    if ([string]::IsNullOrWhiteSpace($key)) {
+        throw "$PluginDisplayName image '$ServiceName' requires 'containerRegistry' (PascalCase key into containerRegistries, e.g. Harbor; on the image or the plugin)."
     }
 
-    $endpoint = Resolve-ContainerRegistryEndpoint -RegistryUrl $url -Insecure:$insecureSetting
+    $entry = Resolve-SettingsCatalogEntry -CatalogName 'containerRegistries' -Key $key -Settings $SharedSettings
+    $endpoint = Resolve-ContainerRegistryEndpoint -RegistryUrl $entry.Url -Insecure:$entry.Insecure
     $hostName = [string]$endpoint.RegistryHost
     $catalogKey = [string]$key
     return [pscustomobject]@{
@@ -191,7 +162,13 @@ function Invoke-ContainerImagePush {
         Assert-RetiredContainerRegistrySettingsAbsent -Object $img -Context "$PluginDisplayName images[]"
     }
 
-    $containerRegistrySecret = Resolve-PluginSecretName -PluginSettings $pluginSettings -PropertyName 'containerRegistrySecret' -PluginDisplayName $PluginDisplayName -Required
+    foreach ($insecureHolder in @(@{ Label = $PluginDisplayName; Object = $pluginSettings }) + @(@($pluginSettings.images) | ForEach-Object { @{ Label = "$PluginDisplayName images[]"; Object = $_ } })) {
+        if ($null -ne $insecureHolder.Object -and $insecureHolder.Object.PSObject.Properties.Name -contains 'insecure') {
+            throw "$($insecureHolder.Label): 'insecure' is not supported. Set containerRegistries.registries.<Key>.insecure on the catalog entry selected by containerRegistry."
+        }
+    }
+
+    [void](Resolve-PluginSecretProvider -PluginSettings $pluginSettings -SharedSettings $shared -PluginDisplayName $PluginDisplayName -Required)
 
     foreach ($legacyKey in @('repositoryLayout', 'organizationName', 'applicationName', 'projectName')) {
         if ($pluginSettings.PSObject.Properties.Name -contains $legacyKey -and -not [string]::IsNullOrWhiteSpace([string]$pluginSettings.$legacyKey)) {
@@ -293,7 +270,7 @@ function Invoke-ContainerImagePush {
                 throw "Dockerfile not found: $dockerfilePath"
             }
 
-            $target = Resolve-ImagePushRegistryTarget -PluginSettings $pluginSettings -ImageEntry $img -PluginDisplayName $PluginDisplayName -ServiceName $service
+            $target = Resolve-ImagePushRegistryTarget -PluginSettings $pluginSettings -ImageEntry $img -PluginDisplayName $PluginDisplayName -ServiceName $service -SharedSettings $shared
             $plannedBase = Get-ContainerImageRepositoryBase -RegistryHost $target.RegistryHost `
                 -RepositoryPath $repositoryPath `
                 -Service $service
@@ -315,7 +292,6 @@ function Invoke-ContainerImagePush {
                 ImageRefs               = @($group.Refs)
                 RegistryHost            = [string]$groupTarget.RegistryHost
                 CatalogKey              = [string]$groupTarget.CatalogKey
-                CatalogSlot             = $containerRegistrySecret
                 CosignKeySlot           = $cosignKeySecret
                 CosignKeyPasswordSlot   = $cosignKeyPasswordSecret
                 SharedSettings          = $shared
@@ -367,7 +343,7 @@ function Invoke-ContainerImagePush {
             return $loginSessions[$sessionKey]
         }
 
-        $sessionCreds = Get-RegistryCredentialsFromRuntime -Key ([string]$Target.CatalogKey) -Slot $containerRegistrySecret -SharedSettings $shared
+        $sessionCreds = Get-RegistryCredentialsFromRuntime -Key ([string]$Target.CatalogKey) -SharedSettings $shared
         $tlsArgs = @(Get-ContainerRegistryTlsArgs -Engine $engine -Insecure:([bool]$Target.Insecure))
         $hostName = [string]$Target.RegistryHost
 
@@ -406,7 +382,7 @@ function Invoke-ContainerImagePush {
 
             $service = [string]$img.service
             $dockerfileRel = [string]$img.dockerfile
-            $target = Resolve-ImagePushRegistryTarget -PluginSettings $pluginSettings -ImageEntry $img -PluginDisplayName $PluginDisplayName -ServiceName $service
+            $target = Resolve-ImagePushRegistryTarget -PluginSettings $pluginSettings -ImageEntry $img -PluginDisplayName $PluginDisplayName -ServiceName $service -SharedSettings $shared
             $session = Ensure-ImagePushRegistryLogin -Target $target
             $registryTlsArgs = @($session.TlsArgs)
 
@@ -516,7 +492,6 @@ function Invoke-ContainerImagePush {
                 ImageRefs             = @($group.Refs)
                 RegistryHost          = [string]$groupTarget.RegistryHost
                 CatalogKey            = [string]$groupTarget.CatalogKey
-                CatalogSlot           = $containerRegistrySecret
                 CosignKeySlot         = $cosignKeySecret
                 CosignKeyPasswordSlot = $cosignKeyPasswordSecret
                 SharedSettings        = $shared

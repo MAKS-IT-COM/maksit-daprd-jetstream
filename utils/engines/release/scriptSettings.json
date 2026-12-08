@@ -2,8 +2,31 @@
   "$schema": "https://json-schema.org/draft-07/schema",
   "title": "Release Package Script Settings",
   "description": "maksit-daprd-jetstream: custom daprd with JetStream create-if-absent (cr.maks-it.com/library/daprd). FileReleaseVersion from repo-root VERSION; DockerImagePush and PodmanImagePush share settings.",
-  "repoUtilsSecretsShared": "RepoUtilsSecretsShared",
-  "repoUtilsSecrets": "RepoUtilsSecrets",
+  "secretProviders": {
+    "secretScope": {
+      "organization": "MAKS-IT-COM",
+      "sharedApplication": "Shared",
+      "application": "maksit-daprd-jetstream"
+    },
+    "providers": {
+      "Vault": {
+        "url": "http://172.16.0.14",
+        "apiKeyEnv": "MAKSIT_VAULT"
+      },
+      "EnvVars": {
+        "sharedEnv": "RepoUtilsSecretsShared",
+        "overlayEnv": "RepoUtilsSecrets"
+      }
+    }
+  },
+  "containerRegistries": {
+    "registries": {
+      "Harbor": {
+        "url": "cr.maks-it.com",
+        "chartsProject": "charts"
+      }
+    }
+  },
   "plugins": [
     {
       "name": "ContainerEngineProbe",
@@ -34,9 +57,8 @@
       "name": "DockerImagePush",
       "stageLabel": "release",
       "enabled": true,
-      "registryUrl": "cr.maks-it.com",
-      "containerRegistrySecret": "ContainerRegistry",
-      "containerRegistryKey": "Harbor",
+      "containerRegistry": "Harbor",
+      "secretProvider": "EnvVars",
       "contextPath": "..\\..\\..\\src",
       "pushLatest": true,
       "images": [
@@ -51,9 +73,8 @@
       "name": "PodmanImagePush",
       "stageLabel": "release",
       "enabled": true,
-      "registryUrl": "cr.maks-it.com",
-      "containerRegistrySecret": "ContainerRegistry",
-      "containerRegistryKey": "Harbor",
+      "containerRegistry": "Harbor",
+      "secretProvider": "EnvVars",
       "contextPath": "..\\..\\..\\src",
       "pushLatest": true,
       "images": [
@@ -66,3 +87,5 @@
     }
   ]
 }
+
+

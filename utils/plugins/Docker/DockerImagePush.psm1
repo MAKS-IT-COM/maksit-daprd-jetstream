@@ -9,8 +9,8 @@
     Requires ContainerEngineProbe first. Skips safely when activeContainerEngine is podman.
     Builds any Dockerfile listed in images[]; not limited to .NET projects.
 
-    Supports HTTP/insecure registries via plugin setting insecure: true (or registryUrl with an
-    http:// scheme). Docker has no per-command TLS skip flag — the daemon must list the host
+    Supports HTTP/insecure registries via containerRegistries.registries.<Key>.insecure: true (or a catalog
+    url with an http:// scheme). Docker has no per-command TLS skip flag — the daemon must list the host
     under insecure-registries (Docker Desktop Engine JSON / daemon.json) before login/push.
 #>
 

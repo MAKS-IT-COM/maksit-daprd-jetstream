@@ -1,6 +1,14 @@
 #requires -Version 7.0
 #requires -PSEdition Core
 
+# scriptSettings.json is JSONC (// and /* */ comments); parsing lives in ScriptConfig.
+if (-not (Get-Command Read-ScriptSettingsFile -ErrorAction SilentlyContinue)) {
+    $scriptConfigModulePath = Join-Path (Split-Path $PSScriptRoot -Parent) 'ScriptConfig.psm1'
+    if (Test-Path -LiteralPath $scriptConfigModulePath -PathType Leaf) {
+        Import-Module $scriptConfigModulePath -Force -Global -ErrorAction Stop
+    }
+}
+
 function Get-ExtensionScriptSettings {
     [CmdletBinding()]
     param(
@@ -27,11 +35,7 @@ function Get-ExtensionScriptSettings {
         Join-Path $ScriptDir $SettingsFileName
     }
 
-    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
-        throw "Settings file not found: $settingsPath"
-    }
-
-    return Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+    return Read-ScriptSettingsFile -Path $settingsPath
 }
 
 function Get-HelmSelfDeployPluginFromSettings {

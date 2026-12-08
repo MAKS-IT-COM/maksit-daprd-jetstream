@@ -77,9 +77,6 @@ function Invoke-CosignSignImageRefs {
         [string]$CatalogKey,
 
         [Parameter(Mandatory = $true)]
-        [string]$CatalogSlot,
-
-        [Parameter(Mandatory = $true)]
         [string]$CosignKeySlot,
 
         [Parameter(Mandatory = $false)]
@@ -110,7 +107,7 @@ function Invoke-CosignSignImageRefs {
 
     Assert-Command cosign
 
-    $creds = Get-RegistryCredentialsFromRuntime -Key $CatalogKey -Slot $CatalogSlot -SharedSettings $SharedSettings
+    $creds = Get-RegistryCredentialsFromRuntime -Key $CatalogKey -SharedSettings $SharedSettings
 
     $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('repoutils-cosign-' + [guid]::NewGuid().ToString('N'))
     $keyPath = $null

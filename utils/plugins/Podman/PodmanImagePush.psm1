@@ -10,8 +10,8 @@
     In CI, runs inside the spawned podman builder container (local nested podman, not CONTAINER_HOST).
     Builds any Dockerfile listed in images[]; not limited to .NET projects.
 
-    Supports HTTP/insecure registries via plugin setting insecure: true (or registryUrl with an
-    http:// scheme). When insecure, login and push pass --tls-verify=false.
+    Supports HTTP/insecure registries via containerRegistries.registries.<Key>.insecure: true (or a catalog
+    url with an http:// scheme). When insecure, login and push pass --tls-verify=false.
 #>
 
 if (-not (Get-Command Import-PluginDependency -ErrorAction SilentlyContinue)) {

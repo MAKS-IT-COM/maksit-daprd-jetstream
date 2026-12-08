@@ -446,10 +446,10 @@ function Invoke-ContainerEngineWithInput {
 function Resolve-ContainerRegistryEndpoint {
     <#
     .SYNOPSIS
-        Resolves registry host and insecure/HTTP mode from registryUrl + optional insecure flag.
+        Resolves registry host and insecure/HTTP mode from a catalog url + optional insecure flag.
 
     .DESCRIPTION
-        registryUrl may be a bare host (cr.example.com / 172.16.0.16) or include a scheme.
+        The catalog url (containerRegistries.registries.<Key>.url) may be a bare host (cr.example.com / 172.16.0.16) or include a scheme.
         http:// forces Insecure=$true. https:// or bare host use TLS unless -Insecure is set.
         Image refs and login always use RegistryHost without scheme.
     #>
@@ -463,7 +463,7 @@ function Resolve-ContainerRegistryEndpoint {
 
     $raw = if ($null -eq $RegistryUrl) { '' } else { $RegistryUrl.Trim().TrimEnd('/') }
     if ([string]::IsNullOrWhiteSpace($raw)) {
-        throw "registryUrl is empty."
+        throw "Registry url is empty."
     }
 
     $resolvedInsecure = [bool]$Insecure
@@ -482,7 +482,7 @@ function Resolve-ContainerRegistryEndpoint {
 
     $hostPart = $hostPart.Trim().TrimEnd('/')
     if ([string]::IsNullOrWhiteSpace($hostPart)) {
-        throw "registryUrl '$RegistryUrl' did not contain a registry host."
+        throw "Registry url '$RegistryUrl' did not contain a registry host."
     }
 
     # Login host is authority only (host[:port]); strip path if a scheme URL included one.
