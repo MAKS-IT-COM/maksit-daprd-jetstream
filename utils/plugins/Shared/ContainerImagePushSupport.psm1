@@ -4,6 +4,11 @@
 <#
 .SYNOPSIS
     Shared container image build/push logic for DockerImagePush and PodmanImagePush.
+
+.DESCRIPTION
+    Optional images[].versionEnvFiles temporarily set VITE_APP_VERSION from shared.version
+    (release version plugin) during build, then restore. Keep .env / .env.prod at 0.0.0 in
+    git. Suite nested WebUI package.json is not a version carrier.
 #>
 
 $containerEngineSupportModulePath = Join-Path $PSScriptRoot 'ContainerEngineSupport.psm1'
