@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.4-js-autocreate-r2.6] - 2026-12-14
+
+### Changed
+
+- Rebuild daprd image after mass-update.
+
+
 ## [1.18.4-js-autocreate-r2.5] - 2026-12-13
 
 ### Changed
@@ -46,6 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Standalone product repo for custom daprd JetStream create-if-absent image (`cr.maks-it.com/library/daprd`).
 - RepoUtils release path (`FileReleaseVersion`, Docker/Podman image push to Harbor `library/daprd`).
 - JetStream KV revision as Dapr ETag, cross-sidecar conditional ops, and TTL expiry (r2).
+
 
 
 
